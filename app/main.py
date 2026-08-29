@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 from . import crud, models, schemas
 from .database import SessionLocal, engine
 from sqlalchemy import inspect, text
-from .watcher import start_watcher, compute_sha256
+from .watcher import start_watcher
 
 
 class RateLimiter:
@@ -231,12 +231,9 @@ async def add_job(
     replace_original: str = Form(None),
     db: Session = Depends(get_db)
 ):
-    filename = os.path.basename(file_path)
-    file_hash = compute_sha256(file_path)
+    # PERFORMANCE: Removed blocking SHA256 hashing in API endpoint
     job_create = schemas.JobCreate(
         file_path=file_path,
-        filename=filename,
-        file_hash=file_hash,
         target_lang=lang,
         lang_code=lang_code,
         generate_audio=(generate_audio == "true"),
@@ -301,17 +298,13 @@ async def sonarr_radarr_webhook(
     if not file_path or not file_path.endswith(".mkv"):
         return {"status": "ignored", "reason": "No valid MKV file path found in payload"}
 
-    filename = os.path.basename(file_path)
-    file_hash = compute_sha256(file_path)
-    
     target_lang = crud.get_setting(db, "auto_lang", "Spanish")
     lang_code = crud.get_setting(db, "auto_lang_code", "spa")
     generate_audio = crud.get_setting(db, "auto_generate_audio", "false").lower() == "true"
 
+    # PERFORMANCE: Removed blocking SHA256 hashing in API endpoint
     job_create = schemas.JobCreate(
         file_path=file_path,
-        filename=filename,
-        file_hash=file_hash,
         target_lang=target_lang,
         lang_code=lang_code,
         generate_audio=generate_audio
@@ -429,12 +422,9 @@ async def scan_directory(
                 skipped += 1
                 continue
 
-            filename = os.path.basename(file_path)
-            file_hash = compute_sha256(file_path)
+            # PERFORMANCE: Removed blocking SHA256 hashing in API endpoint
             job_create = schemas.JobCreate(
                 file_path=file_path,
-                filename=filename,
-                file_hash=file_hash,
                 target_lang=lang,
                 lang_code=lang_code,
                 generate_audio=(generate_audio == "true"),

@@ -24,17 +24,25 @@ def extract_subtitles(input_file, output_dir):
     logger.info(f"Checking for existing subtitles in {input_file}")
     info = get_media_info(input_file)
     subs = []
+
+    # PERFORMANCE: Batch subtitle extraction to a single ffmpeg command to avoid O(N) I/O reads of large MKVs
+    cmd = ['ffmpeg', '-y', '-i', input_file]
+    extract_commands = []
+
     for stream in info.get('streams', []):
         if stream.get('codec_type') == 'subtitle':
             index = stream['index']
             lang = stream.get('tags', {}).get('language', f'track_{index}')
             ext = 'srt' # default to srt extraction
-            # if stream['codec_name'] in ['ass', 'ssa']:
-            #     ext = 'ass'
             out_file = os.path.join(output_dir, f"sub_{index}_{lang}.{ext}")
-            cmd = ['ffmpeg', '-y', '-i', input_file, '-map', f'0:{index}', out_file]
-            subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
+
+            extract_commands.extend(['-map', f'0:{index}', out_file])
             subs.append({'index': index, 'lang': lang, 'file': out_file})
+
+    if extract_commands:
+        cmd.extend(extract_commands)
+        subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
+
     return subs
 
 def remux_video(input_file, new_srt_file, output_file, lang_code="eng", new_audio_file=None):
