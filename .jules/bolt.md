@@ -6,3 +6,9 @@
 **Action:**
 - Batched ffmpeg subtitle extraction into a single command with multiple `-map` arguments.
 - Removed the unused, synchronous `compute_sha256` from the API endpoints.
+## 2024-05-24 - asyncio.run blocking in tts_gen.py
+**Learning:** Found an `asyncio.run(_generate_tts_for_sub(...))` called inside a synchronous loop in `generate_audio_from_srt`. Creating and destroying an event loop repeatedly via `asyncio.run` for hundreds of subtitles is incredibly slow and inefficient.
+**Action:** Refactored `generate_audio_from_srt` to collect all coroutines and run them concurrently using `asyncio.gather` within a single event loop execution, significantly speeding up TTS generation.
+## 2024-05-24 - asyncio.run blocking in tts_gen.py
+**Learning:** Found an `asyncio.run(_generate_tts_for_sub(...))` called inside a synchronous loop in `generate_audio_from_srt`. Creating and destroying an event loop repeatedly via `asyncio.run` for hundreds of subtitles is incredibly slow and inefficient.
+**Action:** Refactored `generate_audio_from_srt` to collect all coroutines and run them concurrently using `asyncio.gather` within a single event loop execution, significantly speeding up TTS generation.
